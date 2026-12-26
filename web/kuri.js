@@ -292,14 +292,14 @@ function dish(c, x, y, w, h, d) {
 const W = 180, H = 185, X = 90;
 // 栗子身後的光暈：中間色、外圈色、濃度。白天亮、傍晚橘、晚上深藍，陰雨時收斂一點
 const HALO = {
- day: { clear: [[255, 250, 230], [255, 236, 196], .97], partly: [[255, 246, 208], [196, 228, 236], .8], cloud: [[214, 226, 228], [186, 204, 210], .55], fog: [[232, 238, 236], [208, 220, 220], .7], drizzle: [[176, 198, 208], [140, 166, 180], .55], rain: [[150, 176, 190], [108, 136, 152], .6], storm: [[96, 108, 130], [62, 74, 96], .75], snow: [[236, 242, 248], [204, 220, 232], .75] },
+ day: { clear: [[255, 250, 230], [255, 236, 196], .97], partly: [[255, 250, 226], [226, 238, 226], .9], cloud: [[226, 236, 236], [196, 212, 216], .66], fog: [[232, 238, 236], [208, 220, 220], .7], drizzle: [[176, 198, 208], [140, 166, 180], .55], rain: [[150, 176, 190], [108, 136, 152], .6], storm: [[96, 108, 130], [62, 74, 96], .75], snow: [[236, 242, 248], [204, 220, 232], .75] },
  dusk: { clear: [[255, 196, 112], [240, 132, 84], .95], partly: [[255, 192, 120], [226, 130, 100], .88], cloud: [[246, 176, 118], [204, 128, 104], .78], fog: [[240, 194, 150], [206, 154, 128], .75], drizzle: [[222, 154, 112], [168, 112, 104], .75], rain: [[196, 132, 104], [130, 92, 98], .78], storm: [[140, 96, 100], [82, 64, 86], .85], snow: [[246, 206, 172], [206, 164, 156], .75] },
  night: { clear: [[52, 72, 124], [24, 36, 76], .92], partly: [[54, 72, 118], [28, 40, 76], .9], cloud: [[52, 66, 98], [30, 42, 68], .86], fog: [[84, 98, 124], [54, 68, 92], .8], drizzle: [[46, 60, 92], [26, 38, 64], .88], rain: [[38, 52, 82], [20, 30, 54], .9], storm: [[36, 42, 72], [16, 22, 44], .92], snow: [[82, 98, 136], [44, 58, 92], .86] },
 };
 const mixc = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',');
 function halo(c, d) {
  const [a, b, k] = HALO[d.tod][d.kind] ?? HALO[d.tod].cloud, stops = [];
- for (let i = 0; i <= 12; i++) { const t = i / 12, q = clamp((1 - t) / .62); stops.push([t, `rgba(${mixc(a, b, clamp(t * 1.25))},${(k * q * q * (3 - 2 * q)).toFixed(3)})`]); }
+ for (let i = 0; i <= 12; i++) { const t = i / 12, q = clamp((1 - t) / .5); stops.push([t, `rgba(${mixc(a, b, clamp(t * 1.25))},${(k * q * q * (3 - 2 * q)).toFixed(3)})`]); }
  c.save(); c.translate(X, 94); c.scale(.89, .91); c.fillStyle = rad(c, [0, 0, 0, 0, 0, 100], ...stops); ell(c, 0, 0, 100, 100); c.fill(); c.restore();
 }
 // 太陽、月亮、雲、雨
@@ -313,7 +313,7 @@ function sky(c, d) {
  const night = d.tod === 'night', grey = isGrey(d), cy = 92, rx = 89, ry = 90;
  if (!night && (d.kind === 'clear' || d.kind === 'partly')) d.tod === 'dusk' ? sun(c, 28, 76, 10, true) : sun(c, 29, 30, 10);
  if (night) {
-  const mx = X - rx * .5, my = cy - ry * .52, mr = 9; c.globalAlpha = grey ? .4 : 1;
+  const mx = 27, my = 32, mr = 10; c.globalAlpha = grey ? .4 : 1;
   c.fillStyle = '#F8E3AE'; c.beginPath(); c.arc(mx, my, mr, 1.05, 4.2); c.arc(mx + mr * .42, my - mr * .16, mr * .86, 3.9, 1.35, true); c.fill(); c.globalAlpha = 1;
   if (!grey) { c.fillStyle = 'rgba(250,233,190,.9)'; for (let i = 0; i < 18; i++) { const a = 3.3 + c.random() * 2.8, k = .3 + c.random() * .55, z = .7 + c.random() * .8; ell(c, X + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k, z, z); c.fill(); } }
  }

@@ -188,7 +188,7 @@ final class Logic {
         if (cur != null) {
             int code = agreed(cur.getInt(2), cur.getInt(3));
             kind = kind(code); temp = Math.round(cur.getDouble(1));
-            v.put("word", word(code)).put("temp", temp + "°C").put("rain", prob < 0 ? "" : "降雨 " + prob + "%").put("cold", temp <= 14).put("chill", temp <= 10).put("hot", temp >= 30);
+            v.put("word", word(code)).put("temp", temp + "°C").put("rain", prob < 0 ? "" : "降雨" + (prob < 100 ? " " : "") + prob + "%").put("cold", temp <= 14).put("chill", temp <= 10).put("hot", temp >= 30);
         } else v.put("word", "天氣還沒來").put("temp", "–").put("rain", "").put("cold", false).put("chill", false).put("hot", false);
         v.put("kind", kind).put("at", w == null || cur == null ? 0 : w.optLong("at")).put("src", w == null ? "" : w.optString("src"));
         List<String> about = new ArrayList<>();

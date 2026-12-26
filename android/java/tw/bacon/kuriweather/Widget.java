@@ -68,7 +68,7 @@ public class Widget extends AppWidgetProvider {
         for (int id : new int[] {R.id.b_place, R.id.b_temp, R.id.b_rain}) r.setViewVisibility(id, talk ? View.GONE : View.VISIBLE);
         r.setViewVisibility(R.id.b_say, talk ? View.VISIBLE : View.GONE);
         text(r, R.id.b_place, R.id.place, q, fit, new float[] {b[0] + 13, y1 - t1, b[2] - 36, t1 * 2}, t1, 0xFF7A2E12);
-        text(r, R.id.b_temp, R.id.temp, q, fit, new float[] {b[0] + (has ? 15 + Math.min(26, b[3] * .42f) : 13), y2 - t2, b[2] - 48, t2 * 2}, has ? t2 : t1 + 2, 0xFF3B2514);
+        text(r, R.id.b_temp, R.id.temp, q, fit, new float[] {b[0] + (has ? 13 + Math.min(26, b[3] * .42f) : 13), y2 - t2, b[2] - 48, t2 * 2}, has ? t2 : t1 + 2, 0xFF3B2514);
         text(r, R.id.b_rain, R.id.rain, q, fit, new float[] {b[0] + 40, y2 - t3 + 1, b[2] - 52, t3 * 2}, t3, 0xFF123A68);
         text(r, R.id.b_say, R.id.say, q, fit, new float[] {b[0] + 8, b[1], b[2] - 16, b[3]}, Math.min(18, b[3] * .3f), 0xFF3B2514);
         r.setTextViewText(R.id.place, has ? v.optString("place") + " · " + v.optString("word") : v.optString("place"));

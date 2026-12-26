@@ -21,6 +21,7 @@ public class LogicTest {
         T("日期", Logic.date(at("2026-12-26T10:00"), z).equals("12月26日 週六") && Logic.date(at("2026-12-27T00:00"), z).equals("12月27日 週日") && Logic.date(at("2026-12-28T00:00"), z).equals("12月28日 週一"));
         T("時段", Logic.tod(5).equals("night") && Logic.tod(6).equals("day") && Logic.tod(16).equals("day") && Logic.tod(17).equals("dusk") && Logic.tod(21).equals("night"));
         T("小睡", !Logic.napping(12, 29) && Logic.napping(12, 30) && !Logic.napping(13, 30) && Logic.napping(15, 45) && !Logic.napping(16, 0) && Logic.napping(3, 0));
+        T("氣象署網址", Logic.page("冬山鄉").endsWith("TID=1000208") && Logic.page("大同鄉").endsWith("TID=1000211"));
         // 下雨卻寫 0% 的舊毛病
         T("機率低不畫雨", Logic.agreed(61, 29) == 3 && Logic.agreed(61, 30) == 61 && Logic.agreed(61, -1) == 61 && Logic.agreed(2, 0) == 2);
         int[] code = new int[48], prob = new int[48]; Arrays.fill(code, 3);

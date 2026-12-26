@@ -28,6 +28,12 @@ def tap(t, tries=6):
 def read(f):
     try: return json.loads(sh(f'cat /data/data/{P}/files/{f}.json'))
     except Exception: return {}
+def pick(t):  # 捲到看得到的地方才按
+    for _ in range(9):
+        p = find(t, 1)
+        if p and p[1] < 2150: sh(f'input tap {p[0]} {p[1]}'); time.sleep(1); return True
+        sh('input swipe 500 1500 500 1000 400'); time.sleep(.7)
+    return False
 def setclock(t): sh(f"date {t:%m%d%H%M%Y.%S}"); time.sleep(1.5)
 def widgets(): sh('am start -W -n t.host/.Main'); time.sleep(3)
 def look(): sh(f'am broadcast -a {P}.LOOK -n {P}/.Events'); time.sleep(1.5)
@@ -37,13 +43,13 @@ def weather(day, code, temp, prob):
     open('w.json', 'w').write(json.dumps(w)); sp.run(['adb', 'push', 'w.json', '/data/local/tmp/w.json'], capture_output=True); sh(f'cat /data/local/tmp/w.json > /data/data/{P}/files/weather.json')
 
 sp.run(['adb', 'root']); time.sleep(4); sp.run(['adb', 'wait-for-device'])
-for c in ['setprop persist.sys.timezone Asia/Taipei', 'cmd alarm set-timezone Asia/Taipei', 'settings put global hide_error_dialogs 1', 'settings put global window_animation_scale 0', 'settings put global transition_animation_scale 0', 'settings put system time_12_24 24', 'settings put secure immersive_mode_confirmations confirmed']: sh(c)
+for c in ['setprop persist.sys.timezone Asia/Taipei', 'service call alarm 3 s16 Asia/Taipei', 'settings put global hide_error_dialogs 1', 'settings put global window_animation_scale 0', 'settings put global transition_animation_scale 0', 'settings put system time_12_24 24', 'settings put secure immersive_mode_confirmations confirmed']: sh(c)
 time.sleep(75); sh('logcat -G 16M'); sh('logcat -b all -c')  # 剛開機時系統元件會重啟，等它安定
 print(sp.run(['adb', 'install', '-r', 'android/out/kuri-weather.apk'], capture_output=True, text=True))
 print(sp.run(['adb', 'install', '-r', 'tests/host/host.apk'], capture_output=True, text=True)); sh('appwidget grantbind --package t.host --user 0')
 sh(f'am start -W -n {P}/.MainActivity'); time.sleep(10); w = read('weather'); T('抓到真的天氣', len(w.get('hours', [])) > 40, str(w)[:200]); say('  來源', w.get('src'), '現在', str(w.get('hours', [])[:2])); shot('01-app')
-T('換成大同鄉', tap('^大同鄉') or True); time.sleep(6); w = read('weather'); T('大同鄉的天氣', w.get('place') == '大同鄉', w.get('place')); shot('02-place')
-sh('input swipe 500 1800 500 500 300'); shot('03-app-more'); tap('^冬山鄉$'); time.sleep(5)
+T('換成大同鄉', pick('^大同鄉')); time.sleep(6); w = read('weather'); T('大同鄉的天氣', w.get('place') == '大同鄉', w.get('place')); shot('02-place')
+shot('03-app-more'); pick('^冬山鄉$'); time.sleep(5)
 # 之後用固定的天氣，關掉網路
 sh('svc wifi disable'); sh('svc data disable'); sh('settings put global auto_time 0'); time.sleep(3)
 widgets(); T('小工具放得上去', find('摸栗子的頭', 4)); shot('04-widgets')
@@ -61,15 +67,11 @@ def drift(n, a, wait, want):
     setclock(a); weather((2026, 12, 28), 2, 20, 10); look(); time.sleep(wait); T(n, find(want, 4), [x.get('text') for x in nodes() if x.get('text')][:8]); shot('25-' + n)
 drift('自己換到傍晚', dt.datetime(2026, 12, 28, 16, 59, 50), 14, '17:00'); drift('自己換日期', dt.datetime(2026, 12, 28, 23, 59, 50), 14, '12月29日 週二')
 # 點木牌、點時鐘
-setclock(dt.datetime(2026, 12, 29, 9, 10)); look(); widgets(); sh('logcat -c'); T('點木牌', tap('氣象署預報')); time.sleep(4); a = sh("dumpsys activity activities | grep -E 'cwa.gov.tw|Intent \\{.*VIEW' | head -5"); T('打開氣象署冬山鄉', 'cwa.gov.tw' in a, a); shot('30-cwa')
+setclock(dt.datetime(2026, 12, 29, 9, 10)); look(); widgets(); sh('logcat -c'); T('點木牌', tap('氣象署預報')); time.sleep(4); a = sh("logcat -d | grep -E 'START u0.*VIEW.*cwa' | head -3"); T('打開氣象署', 'cwa.gov.tw' in a, a); shot('30-cwa')
 widgets(); T('點時鐘開 App', tap('打開栗子天氣')); time.sleep(3); T('App 在前面', P in sh('dumpsys activity activities | grep -m1 ResumedActivity')); shot('31-app')
 # 加到真正的主畫面
 sh(f'am force-stop t.host'); sh('pm uninstall t.host'); sh(f'am force-stop {P}'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4)
-for _ in range(8):
-    p = find('^把栗子放到主畫面$', 1)
-    if p and p[1] < 2150: break
-    sh('input swipe 500 1500 500 900 300'); time.sleep(.6)
-T('按加到主畫面', tap('^把栗子放到主畫面$')); time.sleep(2); shot('32-pin'); T('確認加入', tap('Add to home|Add automatically|加到|新增', 4)); time.sleep(3); sh('input keyevent 3'); shot('33-home', 3)
+T('按加到主畫面', pick('^把栗子放到主畫面$')); time.sleep(2); shot('32-pin'); T('確認加入', tap('Add to home|Add automatically|加到|新增', 4)); time.sleep(3); sh('input keyevent 3'); shot('33-home', 3)
 sh('am broadcast -a android.intent.action.BOOT_COMPLETED -n %s/.Events' % P); time.sleep(2); T('重開機後排好更新', 'LOOK' in sh(f"dumpsys alarm | grep {P}") and P in sh('dumpsys jobscheduler | grep -m3 kuriweather'))
 c = sh("logcat -d | grep -E 'Process: tw.bacon|ANR in tw.bacon|chromium.*(ERROR:CONSOLE|Uncaught)|E Kuri|maximum bitmap' | head -20"); T('沒有當機或錯誤訊息', not c, c); c = sh('logcat -b crash -d | grep -i bacon | head'); T('當機紀錄是空的', not c, c)
 say(f'{ok}/{all_} 通過'); open('shots/log.txt', 'w').write('\n'.join(log))

@@ -13,7 +13,7 @@ public class Main extends Activity {
     private AppWidgetHost host;
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0xFF8FA3A8, 0xFF71868E, 0xFF4F6A5C})); l.setPadding(30, 30, 30, 30); setContentView(l);
+        LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0xFF667E84, 0xFF74898F, 0xFF7E939A})); l.setPadding(30, 30, 30, 30); setContentView(l);
         AppWidgetManager m = AppWidgetManager.getInstance(this); host = new AppWidgetHost(this, 7); host.deleteHost(); host = new AppWidgetHost(this, 7); host.startListening();
         float k = getResources().getDisplayMetrics().density; ComponentName n = new ComponentName("tw.bacon.kuriweather", "tw.bacon.kuriweather.Widget");
         for (int[] z : new int[][] {{358, 185}, {340, 160}, {320, 135}}) {
