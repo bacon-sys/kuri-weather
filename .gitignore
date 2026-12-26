@@ -1,0 +1,12 @@
+android/out/
+shots/
+tests/host/cls/
+tests/host/*.apk
+tests/host/*.p12
+tests/host/classes.dex
+*.p12
+KURI_KEY*
+__pycache__/
+*.png
+node_modules/
+package*.json

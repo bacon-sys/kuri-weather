@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">栗子天氣</string><string name="wdesc">栗子報天氣，還有大大的時間和日期</string>
+    <color name="sky">#FBF0DA</color><color name="iconbg">#9FD3E6</color><color name="main">#A85B24</color>
+    <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar"><item name="android:windowBackground">@color/sky</item><item name="android:statusBarColor">@color/sky</item><item name="android:navigationBarColor">@color/sky</item><item name="android:colorAccent">@color/main</item><item name="android:windowLightStatusBar">true</item></style>
+</resources>

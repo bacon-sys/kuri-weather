@@ -1,0 +1,54 @@
+name: 打包 App
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: build, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env: { KURI_KEY: "${{ secrets.KURI_WEATHER_KEY }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - name: 測計算規則
+        run: |
+          curl -sSfo /tmp/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          mkdir -p /tmp/t && javac -encoding UTF-8 -cp /tmp/json.jar -d /tmp/t android/java/tw/bacon/kuriweather/Logic.java tests/LogicTest.java && java -cp /tmp/t:/tmp/json.jar tw.bacon.kuriweather.LogicTest
+      - name: 打包
+        run: |
+          ls $ANDROID_HOME/platforms; [ -d $ANDROID_HOME/platforms/android-35 ] || yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-35"
+          android/build.sh ${{ github.run_number }}
+          BT=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | grep -E '^[0-9.]+$' | sort -V | tail -1); JAR=$ANDROID_HOME/platforms/android-35/android.jar; cd tests/host; mkdir -p cls
+          $BT/aapt2 link -o b.apk -I $JAR --manifest AndroidManifest.xml --min-sdk-version 31 --target-sdk-version 34
+          javac -nowarn -source 11 -target 11 -cp $JAR -d cls java/t/host/Main.java && $BT/d8 --min-api 31 --lib $JAR --output . $(find cls -name '*.class') && zip -q b.apk classes.dex && $BT/zipalign -f 4 b.apk a.apk
+          keytool -genkeypair -keystore k.p12 -storepass kuriweather -alias t -keyalg RSA -validity 30 -dname CN=t && $BT/apksigner sign --ks k.p12 --ks-pass pass:kuriweather --out host.apk a.apk
+      - name: 開放模擬器加速
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: 在模擬手機上操作
+        id: emu
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 tests/emu.py
+      - name: 留下畫面
+        if: always()
+        run: |
+          mkdir -p shots; touch shots/log.txt; cp android/out/kuri-weather.apk shots/ 2>/dev/null || true; cp $ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar shots/ 2>/dev/null || true; cd shots; git init -q -b ci-shots; git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "測試畫面 ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-shots
+      - name: 測試沒過就停
+        run: grep -q "✗" shots/log.txt && { cat shots/log.txt; exit 1; } || grep "通過" shots/log.txt
+      - name: 放上下載頁
+        if: env.KURI_KEY != '' && !contains(github.event.head_commit.message, '[test]')
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "v1.${{ github.run_number }}" android/out/kuri-weather.apk --title "栗子天氣 1.${{ github.run_number }}" --notes "手機打開這頁，下載 kuri-weather.apk，點開安裝。直接蓋過舊版，設定和瓜子會留著。"

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>栗子天氣</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="hero">
+  <p id="date"></p>
+  <div id="stage">
+    <canvas id="kuri" role="img"></canvas>
+    <button id="head" aria-label="摸栗子的頭"></button><button id="belly" aria-label="搔栗子的肚子"></button><button id="feed" aria-label="餵栗子一顆瓜子"></button>
+  </div>
+  <div id="now"><b id="temp"></b><span><em id="where"></em><i id="range"></i></span><button id="say" aria-live="polite" hidden></button></div>
+</header>
+<main>
+  <section id="hoursBox"><h2>接下來</h2><ol id="hours"></ol></section>
+  <section id="daysBox"><h2>這幾天</h2><ol id="days"></ol></section>
+  <section>
+    <h2>設定</h2>
+    <h3 id="pl">天氣地點</h3>
+    <div class="pick" role="radiogroup" aria-labelledby="pl"><button role="radio" data-place="冬山鄉">冬山鄉</button><button role="radio" data-place="大同鄉">大同鄉<small>學校</small></button></div>
+    <button class="big" id="pin">把栗子放到主畫面</button>
+    <p class="note" id="pinNote">也可以長按主畫面 → 小工具 → 栗子天氣</p>
+  </section>
+  <section>
+    <h2>天氣資料</h2>
+    <p id="fresh"></p>
+    <div class="pair"><button id="fetch">現在更新</button><button id="cwa">看氣象署預報</button></div>
+    <p class="note">這裡的資料和中央氣象署不同，有時會不一樣。颱風、豪雨請以氣象署為準。</p>
+  </section>
+</main>
+<script src="kuri.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
