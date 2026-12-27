@@ -68,7 +68,7 @@ T('點木牌到 App', tap('還看不到行程') and find('^讓栗子看行程$',
 def ins(uri, **k): return sh('content insert --uri "content://com.android.calendar/%s" ' % uri + ' '.join(f"--bind '{a}:{'s' if isinstance(b, str) else 'i' if b < 1e9 else 'l'}:{b}'" for a, b in k.items()))
 def ms(*a): return int(dt.datetime(*a, tzinfo=dt.timezone(dt.timedelta(hours=8))).timestamp() * 1000)
 for i, n in [(1, '工作'), (2, '家庭')]: ins('calendars?caller_is_syncadapter=true&account_name=t&account_type=LOCAL', _id=i, account_name='t', account_type='LOCAL', name=n, calendar_displayName=n, calendar_access_level=700, visible=1, sync_events=1, ownerAccount='t', calendar_timezone='Asia/Taipei')
-widgets(); tap('換成天氣', 1); tap('換成行程'); T('沒有行程的樣子', find('接下來 7 天', 3)); shot('26-none'); tap('換成天氣')
+widgets(); tap('收起對話', 1); tap('換成天氣', 1); tap('換成行程'); T('沒有行程的樣子', find('接下來 7 天', 3)); shot('26-none'); tap('換成天氣')
 ins('events', calendar_id=1, title='教務會議', dtstart=ms(2026, 12, 28, 11, 0), dtend=ms(2026, 12, 28, 12, 0), eventTimezone='Asia/Taipei')
 ins('events', calendar_id=1, title='課程發展委員會期末會議', dtstart=ms(2026, 12, 28, 15, 0), dtend=ms(2026, 12, 28, 16, 0), eventTimezone='Asia/Taipei')
 ins('events', calendar_id=2, title='看牙醫', dtstart=ms(2026, 12, 29, 9, 10), dtend=ms(2026, 12, 29, 10, 0), eventTimezone='Asia/Taipei')
@@ -90,6 +90,7 @@ sh('cmd statusbar expand-notifications'); T('快下雨的通知', find('大約�
 # 點時間開鬧鐘
 widgets(); sh('logcat -c'); T('點時間', tap('看鬧鐘')); time.sleep(3); a = sh("logcat -d | grep -E 'START u0.*SHOW_ALARMS' | head -2"); T('打開鬧鐘', a, a); shot('29-alarm')
 # 不碰它，自己換時段、換日
+widgets()
 def drift(n, a, wait, want):
     setclock(a); weather((2026, 12, 28), 2, 20, 10); look(); time.sleep(wait); T(n, find(want, 4), [x.get('text') for x in nodes() if x.get('text')][:8]); shot('25-' + n)
 drift('自己換到傍晚', dt.datetime(2026, 12, 28, 16, 59, 50), 14, '17:00'); drift('自己換日期', dt.datetime(2026, 12, 28, 23, 59, 50), 14, '12月29日 週二')

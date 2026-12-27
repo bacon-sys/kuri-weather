@@ -72,18 +72,17 @@ public class Widget extends AppWidgetProvider {
         for (int id : new int[] {R.id.b_when, R.id.b_what}) r.setViewVisibility(id, event ? View.VISIBLE : View.GONE);
         r.setViewVisibility(R.id.b_flip, talk ? View.GONE : View.VISIBLE);
         r.setViewVisibility(R.id.b_say, talk ? View.VISIBLE : View.GONE);
-        text(r, R.id.b_place, R.id.place, q, fit, new float[] {b[0] + (has ? 12 + Math.min(20, b[3] * .33f) : 12), y1 - t1, room - (has ? 12 + Math.min(20, b[3] * .33f) : 12), t1 * 2}, t1, 0xFF7A2E12);
+        text(r, R.id.b_place, R.id.place, q, fit, new float[] {b[0] + (has ? 12 + Math.min(20, b[3] * .33f) : 12), y1 - t1, room - (has ? 12 + Math.min(20, b[3] * .33f) : 12), t1 * 2}, has ? Math.min(t1, (room - 17 - Math.min(20, b[3] * .33f)) / em(v.optString("place") + " " + v.optString("word"))) : t1, 0xFF7A2E12);
         text(r, R.id.b_temp, R.id.temp, q, fit, new float[] {b[0] + 12, y2 - t2, room - 12, t2 * 2}, has ? t2 : t1 + 2, 0xFF3B2514);
         text(r, R.id.b_rain, R.id.rain, q, fit, new float[] {b[0] + 40, y2 - t3 + 1, room - 45, t3 * 2}, t3, 0xFF123A68);
         // 行程名稱：短的放大，長的縮小，再長就分兩行
         String what = e.optString("l2");
-        float em = 0, wide = room - 17;
-        for (int i = 0; i < what.length(); i++) em += what.charAt(i) < 0x2E80 ? .58f : 1;
-        float t4 = Math.min(Math.min(18, b[3] * .3f), wide / Math.max(1, em)), t5 = Math.min(14, b[3] * .22f);
+        float em = em(what), wide = room - 17;
+        float t4 = Math.min(Math.min(18, b[3] * .3f), wide / em), t5 = Math.min(13.5f, b[3] * .215f);
         boolean two = t4 < t5;
         if (two) t4 = t5;
-        text(r, R.id.b_when, R.id.when, q, fit, new float[] {b[0] + 12, b[1] + b[3] * (two ? .23f : .29f) - t1, room - 14, t1 * 2}, t1, 0xFF7A2E12);
-        text(r, R.id.b_what, R.id.what, q, fit, two ? new float[] {b[0] + 12, b[1] + b[3] * .38f, room - 14, b[3] * .6f} : new float[] {b[0] + 12, b[1] + b[3] * .68f - t4, room - 12, t4 * 2}, t4, 0xFF3B2514);
+        text(r, R.id.b_when, R.id.when, q, fit, new float[] {b[0] + 12, b[1] + b[3] * (two ? .19f : .29f) - t1, room - 14, t1 * 2}, t1, 0xFF7A2E12);
+        text(r, R.id.b_what, R.id.what, q, fit, two ? new float[] {b[0] + 12, b[1] + b[3] * .32f, room - 14, b[3] * .62f} : new float[] {b[0] + 12, b[1] + b[3] * .68f - t4, room - 12, t4 * 2}, t4, 0xFF3B2514);
         r.setInt(R.id.what, "setMaxLines", two ? 2 : 1);
         r.setTextViewText(R.id.when, e.optString("l1"));
         r.setTextViewText(R.id.what, what);
@@ -113,6 +112,8 @@ public class Widget extends AppWidgetProvider {
         return r;
     }
 
+    /** 大約有幾個中文字寬 */
+    private static float em(String s) { float n = 0; for (int i = 0; i < s.length(); i++) n += s.charAt(i) < 0x2E80 ? s.charAt(i) == ' ' ? .3f : .58f : 1; return Math.max(1, n); }
     /** 用外框的留白把裡面的東西推到定位，舊手機也能用 */
     private static void place(RemoteViews r, int box, Look.Plan q, float d, float[] a) { r.setViewPadding(box, Math.round(a[0] * d), Math.round(a[1] * d), Math.max(0, Math.round((q.w - a[0] - a[2]) * d)), Math.max(0, Math.round((q.h - a[1] - a[3]) * d))); }
     private static void text(RemoteViews r, int box, int id, Look.Plan q, float d, float[] a, float size, int color) { place(r, box, q, d, a); r.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_PX, size * d); r.setTextColor(id, color); }
