@@ -46,6 +46,12 @@ public class LogicTest {
         s = new JSONObject(); long n = at("2026-12-28T23:00"); T("晚上在睡", Logic.mood(s, n, z).asleep); Logic.touch(s, "head", n, z); T("晚上點了會醒", !Logic.mood(s, n + 1, z).asleep && Logic.mood(s, n + 11 * Logic.MIN, z).asleep);
         s = new JSONObject(); for (int i = 0; i < 5; i++) Logic.feed(s, t + i, z); T("餵五顆鼓臉頰", Logic.mood(s, t + 10, z).pose == 5 && Logic.view(s, null, t + 10, z).getInt("seeds") == 5); T("隔天歸零", Logic.view(s, null, t + 86400000L, z).getInt("seeds") == 0);
         T("半夜要換日期", Logic.nextLook(new JSONObject(), at("2026-12-28T23:59"), z) == at("2026-12-29T00:00"));
+        // 自動選地點
+        T("在學校", Logic.nearest("冬山鄉", 24.5748, 121.4784).equals("大同鄉") && Logic.nearest("大同鄉", 24.5748, 121.4784).equals("大同鄉"));
+        T("在冬山、羅東、宜蘭市", Logic.nearest("大同鄉", 24.634, 121.793).equals("冬山鄉") && Logic.nearest("大同鄉", 24.677, 121.767).equals("冬山鄉") && Logic.nearest("大同鄉", 24.752, 121.758).equals("冬山鄉"));
+        T("中間不會跳來跳去", Logic.nearest("冬山鄉", 24.60, 121.635).equals("冬山鄉") && Logic.nearest("大同鄉", 24.60, 121.635).equals("大同鄉"));
+        T("去很遠就不換", Logic.nearest("大同鄉", 22.63, 120.30).equals("大同鄉") && Logic.nearest("冬山鄉", 35.17, 136.9).equals("冬山鄉"));
+        T("預設是手動", !Logic.auto(new JSONObject()));
         // 行程
         long d0 = at("2026-12-28T00:00"); s = new JSONObject();
         JSONArray ev = new JSONArray().put(E(1, at("2026-12-28T14:00"), 60, "教務會議")).put(E(2, at("2026-12-28T14:20"), 30, "接電話")).put(E(3, at("2026-12-29T09:10"), 45, "")).put(A(4, "2026-12-28", 1, "繳交截止")).put(A(5, "2026-12-20", 30, "很長的假"));

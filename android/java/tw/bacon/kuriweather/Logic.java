@@ -19,6 +19,14 @@ final class Logic {
 
     static double[] spot(String place) { return "大同鄉".equals(place) ? new double[] {24.57, 121.48} : new double[] {24.63, 121.79}; }
     static String page(String place) { return "https://www.cwa.gov.tw/V8/C/W/Town/Town.html?TID=" + ("大同鄉".equals(place) ? "1000211" : "1000208"); }
+    static boolean auto(JSONObject s) { return s.optBoolean("auto", false); }
+    private static double km(double[] p, double lat, double lon) { double y = (p[0] - lat) * 111.2, x = (p[1] - lon) * 111.2 * Math.cos(Math.toRadians(24.6)); return Math.sqrt(x * x + y * y); }
+    /** 離哪邊近就看哪邊。要近 3 公里以上才換，免得在中間一直跳；離兩邊都超過 150 公里就不換。 */
+    static String nearest(String now, double lat, double lon) {
+        String other = "大同鄉".equals(now) ? "冬山鄉" : "大同鄉";
+        double a = km(spot(now), lat, lon), b = km(spot(other), lat, lon);
+        return b + 3 < a && b < 150 ? other : now;
+    }
     static String place(JSONObject s) { return "大同鄉".equals(s.optString("place")) ? "大同鄉" : "冬山鄉"; }
 
     // ---- 天氣 ----
@@ -273,7 +281,7 @@ final class Logic {
         else show.put("state", "ok").put("l1", when(e, now, z)).put("l2", names(s) ? title(e) : "有行程").put("id", e.optLong("id")).put("begin", e.optLong("begin")).put("end", e.optLong("end"));
         JSONArray agenda = new JSONArray();
         for (int i = 0; ev != null && i < ev.length() && agenda.length() < 8; i++) { JSONObject q = ev.getJSONObject(i); if (alive(q, now, z)) agenda.put(new JSONObject().put("when", when(q, now, z)).put("title", title(q)).put("id", q.optLong("id")).put("begin", q.optLong("begin")).put("end", q.optLong("end"))); }
-        v.put("side", eventSide(s, ev, now, z) ? "event" : "weather").put("ev", show).put("agenda", agenda).put("names", names(s)).put("lead", lead(s)).put("rainOn", rainOn(s));
+        v.put("side", eventSide(s, ev, now, z) ? "event" : "weather").put("ev", show).put("agenda", agenda).put("names", names(s)).put("lead", lead(s)).put("rainOn", rainOn(s)).put("auto", auto(s)).put("seenAt", s.optLong("seenAt"));
         int log = 0;
         JSONObject l = pet(s).optJSONObject("log");
         if (l != null) log = l.optInt("" + day(now, z));

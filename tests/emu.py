@@ -50,6 +50,21 @@ print(sp.run(['adb', 'install', '-r', 'tests/host/host.apk'], capture_output=Tru
 sh(f'am start -W -n {P}/.MainActivity'); time.sleep(10); w = read('weather'); T('抓到真的天氣', len(w.get('hours', [])) > 40, str(w)[:200]); say('  來源', w.get('src'), '現在', str(w.get('hours', [])[:2])); shot('01-app')
 T('換成大同鄉', pick('^大同鄉')); time.sleep(6); w = read('weather'); T('大同鄉的天氣', w.get('place') == '大同鄉', w.get('place')); shot('02-place')
 shot('03-app-more'); pick('^冬山鄉$'); time.sleep(5)
+# 自動選地點：假裝手機在學校、在冬山
+def at(lat, lon):
+    for c in ['settings put secure location_mode 3', 'appops set com.android.shell android:mock_location allow', 'appops set android android:mock_location allow', 'cmd location providers add-test-provider network', 'cmd location providers set-test-provider-enabled network true', f'cmd location providers set-test-provider-location network --location {lat},{lon}']: r = sh(c + ' 2>&1')
+    if r: say('  定位', r[:200])
+def job(): sh('input keyevent 3'); time.sleep(8); sh(f'cmd jobscheduler run -f {P} 1'); time.sleep(22)
+widgets(); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(3); at(24.5748, 121.4784)
+T('選自動', pick('^自動')); shot('05-perm'); T('允許位置', tap('^While using', 4)); time.sleep(12); at(24.5748, 121.4784); shot('05-auto')
+s = read('state'); T('在學校顯示大同鄉', s.get('auto') is True and s.get('place') == '大同鄉' and read('weather').get('place') == '大同鄉', s)
+T('要求一律允許', pick('^讓主畫面也能自動換$') and tap('Allow all the time', 5)); shot('05-always'); sh('input keyevent 4'); time.sleep(3); T('按鈕收起來', find('大約每半小時看一次位置', 4) and not find('^讓主畫面也能自動換$', 1)); shot('05-done')
+at(24.634, 121.793); job(); s = read('state'); T('App 沒開，回到冬山自己換', s.get('place') == '冬山鄉' and read('weather').get('place') == '冬山鄉', s)
+sh('svc wifi disable'); sh('svc data disable'); time.sleep(3); at(24.5748, 121.4784); job(); s = read('state'); T('沒網路就留著原來的天氣', s.get('place') == '冬山鄉' and len(read('weather').get('hours', [])) > 40, s)
+sh('svc wifi enable'); sh('svc data enable'); time.sleep(12)
+sh(f'am start -W -n {P}/.MainActivity'); time.sleep(14); s = read('state'); T('有網路後換過去', s.get('place') == '大同鄉', s)
+T('手動選冬山鄉', pick('^冬山鄉$')); time.sleep(8); job(); s = read('state'); T('手動選了就不再自動換', s.get('auto') is False and s.get('place') == '冬山鄉' and read('weather').get('place') == '冬山鄉', s)
+sh(f'am start -W -n {P}/.MainActivity'); time.sleep(2); shot('05-manual')
 # 之後用固定的天氣，關掉網路
 sh('svc wifi disable'); sh('svc data disable'); sh('settings put global auto_time 0'); time.sleep(3)
 widgets(); T('小工具放得上去', find('摸栗子的頭', 4)); shot('04-widgets')

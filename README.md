@@ -10,4 +10,4 @@
 
 推到 `main` 就會自動測試。設好 `KURI_WEATHER_KEY` 之後，會把安裝檔放到 Releases。
 
-天氣資料來自 [Open-Meteo](https://open-meteo.com/)（CC BY 4.0），備用 [MET Norway](https://api.met.no/)（CC BY 4.0）。網路只用來抓天氣。
+天氣資料來自 [Open-Meteo](https://open-meteo.com/)（CC BY 4.0），備用 [MET Norway](https://api.met.no/)（CC BY 4.0）。網路只用來抓天氣；選「自動」地點時，位置只在手機裡比對離學校近還是離冬山近，不存檔、不送出。

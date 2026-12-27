@@ -22,7 +22,9 @@
   <section>
     <h2>設定</h2>
     <h3 id="pl">天氣地點</h3>
-    <div class="pick" role="radiogroup" aria-labelledby="pl"><button role="radio" data-place="冬山鄉">冬山鄉</button><button role="radio" data-place="大同鄉">大同鄉<small>學校</small></button></div>
+    <div class="pick" role="radiogroup" aria-labelledby="pl"><button role="radio" id="auto" class="wide">自動<small>看離哪邊近</small></button><button role="radio" data-place="冬山鄉">冬山鄉</button><button role="radio" data-place="大同鄉">大同鄉<small>學校</small></button></div>
+    <p class="note" id="autoNote"></p>
+    <button class="plain" id="always">讓主畫面也能自動換</button>
     <button class="big" id="pin">把栗子放到主畫面</button>
     <p class="note" id="pinNote">也可以長按主畫面 → 小工具 → 栗子天氣</p>
   </section>

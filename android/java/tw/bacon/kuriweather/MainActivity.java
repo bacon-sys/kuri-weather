@@ -63,8 +63,9 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { super.onRequestPermissionsResult(code, p, r); if (r.length > 0) answered(code, r[0] == PackageManager.PERMISSION_GRANTED); }
     private void answered(int code, boolean ok) {
         if (code == 2) Store.change(this, s -> s.put("rain", ok));
+        if (code == 3 && ok) { Store.change(this, s -> s.put("auto", true)); load(false); }
         Events.refresh(this);
-        js("window.kuriReload&&kuriReload();window.kuriAnswer&&kuriAnswer('" + (code == 1 ? "cal" : "rain") + "'," + ok + ")");
+        js("window.kuriReload&&kuriReload();window.kuriAnswer&&kuriAnswer('" + new String[] {"", "cal", "rain", "loc", "always"}[code] + "'," + ok + ")");
     }
 
     private WebResourceResponse asset(Uri u) {
@@ -79,7 +80,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume(); front = true; web.onResume(); js("window.kuriReload&&kuriReload()"); Events.refresh(this);
-        if (Weather.stale(this, System.currentTimeMillis())) load(false);
+        if (Logic.auto(Store.state(this)) || Weather.stale(this, System.currentTimeMillis())) load(false);
     }
     @Override protected void onPause() { front = false; web.onPause(); super.onPause(); }
     @Override protected void onDestroy() { if (now.get() == this) now = new WeakReference<>(null); WebView w = web; web = null; w.destroy(); super.onDestroy(); }
@@ -90,7 +91,7 @@ public class MainActivity extends Activity {
     private final class Bridge {
         @JavascriptInterface public String view() {
             JSONObject v = Store.view(MainActivity.this, System.currentTimeMillis());
-            try { v.put("cals", Cal.calendars(MainActivity.this)).put("canNotify", Rain.can(MainActivity.this)); } catch (JSONException ignored) { }
+            try { v.put("cals", Cal.calendars(MainActivity.this)).put("canNotify", Rain.can(MainActivity.this)).put("locOk", Where.ok(MainActivity.this)).put("always", Where.always(MainActivity.this)); } catch (JSONException ignored) { }
             return v.toString();
         }
         /** 從小工具點進來時，要捲到哪一段；只用一次 */
@@ -122,10 +123,13 @@ public class MainActivity extends Activity {
             return view();
         }
         @JavascriptInterface public void place(String p) {
-            Store.change(MainActivity.this, s -> { try { s.put("place", p); } catch (JSONException ignored) { } });
+            Store.change(MainActivity.this, s -> s.put("place", p).put("auto", false));
             runOnUiThread(() -> Events.refresh(MainActivity.this));
             load(false);
         }
+        /** 自動選地點：先要大概的位置；想在 App 沒打開時也換，再另外要「一律允許」 */
+        @JavascriptInterface public void auto() { runOnUiThread(() -> ask(Manifest.permission.ACCESS_COARSE_LOCATION, 3)); }
+        @JavascriptInterface public void askAlways() { runOnUiThread(() -> { if (Build.VERSION.SDK_INT >= 29) ask(Manifest.permission.ACCESS_BACKGROUND_LOCATION, 4); }); }
         @JavascriptInterface public void fetch() { load(true); }
         @JavascriptInterface public void web() { runOnUiThread(() -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Logic.page(Logic.place(Store.state(MainActivity.this)))))); } catch (ActivityNotFoundException ignored) { } }); }
         @JavascriptInterface public boolean pinned() { return Widget.any(MainActivity.this); }

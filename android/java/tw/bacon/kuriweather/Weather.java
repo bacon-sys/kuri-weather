@@ -28,9 +28,10 @@ public class Weather extends JobService {
     }
     @Override public boolean onStopJob(JobParameters p) { return true; }
 
-    static boolean stale(Context c, long now) {
+    static boolean stale(Context c, long now) { return stale(c, now, Logic.place(Store.state(c))); }
+    private static boolean stale(Context c, long now, String place) {
         JSONObject w = Store.weather(c);
-        return w == null || !Logic.place(Store.state(c)).equals(w.optString("place")) || Math.abs(now - w.optLong("at")) >= FRESH;
+        return w == null || !place.equals(w.optString("place")) || Math.abs(now - w.optLong("at")) >= FRESH;
     }
     /** 排好定時更新；資料舊了就再排一次馬上抓。 */
     static void plan(Context c, long now) {
@@ -42,8 +43,8 @@ public class Weather extends JobService {
 
     static boolean fetch(Context c, boolean force) {
         synchronized (ONE) {
-            if (!force && !stale(c, System.currentTimeMillis())) return true;
-            String place = Logic.place(Store.state(c));
+            String place = Where.place(c);
+            if (!force && !stale(c, System.currentTimeMillis(), place)) return true;
             double[] q = Logic.spot(place);
             JSONObject w = null;
             try {
@@ -54,6 +55,8 @@ public class Weather extends JobService {
             }
             if (w == null) return false;
             try { w.put("place", place).put("at", System.currentTimeMillis()); } catch (JSONException e) { return false; }
+            // 抓到新地方的天氣才換過去；沒網路時就留著原來的，不會變空白
+            Store.change(c, s -> { if (Logic.auto(s)) s.put("place", place); });
             Store.weather(c, w);
         }
         new Handler(Looper.getMainLooper()).post(() -> { Events.refresh(c.getApplicationContext()); MainActivity.changed(); });
