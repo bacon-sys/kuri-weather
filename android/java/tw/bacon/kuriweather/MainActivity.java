@@ -1,13 +1,17 @@
 package tw.bacon.kuriweather;
 
+import android.Manifest;
 import android.app.Activity;
 import android.appwidget.AppWidgetManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
@@ -18,7 +22,9 @@ import android.webkit.WebViewClient;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
+import org.json.JSONArray;
 import org.json.JSONException;
+import org.json.JSONObject;
 
 /** 畫面本體是 assets/web 裡的網頁，這裡只負責開它，和手機功能接起來。 */
 public class MainActivity extends Activity {
@@ -48,6 +54,17 @@ public class MainActivity extends Activity {
         setContentView(web);
         web.loadUrl(HOME + "index.html");
         Events.refresh(this);
+        to = getIntent().getStringExtra("to");
+    }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); to = i.getStringExtra("to"); }
+
+    private String to;
+    private void ask(String permission, int code) { if (checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) answered(code, true); else requestPermissions(new String[] {permission}, code); }
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { super.onRequestPermissionsResult(code, p, r); if (r.length > 0) answered(code, r[0] == PackageManager.PERMISSION_GRANTED); }
+    private void answered(int code, boolean ok) {
+        if (code == 2) Store.change(this, s -> s.put("rain", ok));
+        Events.refresh(this);
+        js("window.kuriReload&&kuriReload();window.kuriAnswer&&kuriAnswer('" + (code == 1 ? "cal" : "rain") + "'," + ok + ")");
     }
 
     private WebResourceResponse asset(Uri u) {
@@ -61,7 +78,7 @@ public class MainActivity extends Activity {
     static void changed() { MainActivity a = now.get(); if (a != null && a.front) a.js("window.kuriReload&&kuriReload()"); }
 
     @Override protected void onResume() {
-        super.onResume(); front = true; web.onResume(); js("window.kuriReload&&kuriReload()");
+        super.onResume(); front = true; web.onResume(); js("window.kuriReload&&kuriReload()"); Events.refresh(this);
         if (Weather.stale(this, System.currentTimeMillis())) load(false);
     }
     @Override protected void onPause() { front = false; web.onPause(); super.onPause(); }
@@ -71,7 +88,34 @@ public class MainActivity extends Activity {
 
     /** 網頁那邊叫得到的手機功能。 */
     private final class Bridge {
-        @JavascriptInterface public String view() { return Store.view(MainActivity.this, System.currentTimeMillis()).toString(); }
+        @JavascriptInterface public String view() {
+            JSONObject v = Store.view(MainActivity.this, System.currentTimeMillis());
+            try { v.put("cals", Cal.calendars(MainActivity.this)).put("canNotify", Rain.can(MainActivity.this)); } catch (JSONException ignored) { }
+            return v.toString();
+        }
+        /** 從小工具點進來時，要捲到哪一段；只用一次 */
+        @JavascriptInterface public String to() { String t = to; to = null; return t == null ? "" : t; }
+        @JavascriptInterface public void askCalendar() { runOnUiThread(() -> ask(Manifest.permission.READ_CALENDAR, 1)); }
+        @JavascriptInterface public void names(boolean on) { save("names", on); }
+        @JavascriptInterface public void lead(int minutes) { save("lead", minutes); }
+        @JavascriptInterface public void rain(boolean on) {
+            if (!on) { save("rain", false); return; }
+            runOnUiThread(() -> { if (Build.VERSION.SDK_INT >= 33) ask(Manifest.permission.POST_NOTIFICATIONS, 2); else answered(2, Rain.can(MainActivity.this)); });
+        }
+        @JavascriptInterface public void sample() { Rain.sample(MainActivity.this); }
+        @JavascriptInterface public void calendar(String id, boolean on) {
+            Store.change(MainActivity.this, s -> {
+                JSONArray old = s.optJSONArray("off"), off = new JSONArray();
+                for (int i = 0; old != null && i < old.length(); i++) if (!old.optString(i).equals(id)) off.put(old.optString(i));
+                if (!on) off.put(id);
+                s.put("off", off);
+            });
+            runOnUiThread(() -> Events.refresh(MainActivity.this));
+        }
+        @JavascriptInterface public void open(String id, String begin, String end) { try { go(Cal.open(new JSONObject().put("state", "ok").put("id", Long.parseLong(id)).put("begin", Long.parseLong(begin)).put("end", Long.parseLong(end)))); } catch (JSONException | NumberFormatException ignored) { } }
+        @JavascriptInterface public void settings() { go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+        private void save(String key, Object value) { Store.change(MainActivity.this, s -> s.put(key, value)); runOnUiThread(() -> Events.refresh(MainActivity.this)); }
+        private void go(Intent i) { runOnUiThread(() -> { try { startActivity(i); } catch (ActivityNotFoundException | SecurityException ignored) { } }); }
         @JavascriptInterface public String act(String what) {
             Events.act(MainActivity.this, "head".equals(what) ? Events.HEAD : "belly".equals(what) ? Events.BELLY : "feed".equals(what) ? Events.FEED : Events.HUSH);
             runOnUiThread(() -> Events.refresh(MainActivity.this));

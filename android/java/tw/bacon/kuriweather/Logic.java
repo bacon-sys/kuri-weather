@@ -76,7 +76,8 @@ final class Logic {
     static String date(long now, ZoneId z) { LocalDate d = Instant.ofEpochMilli(now).atZone(z).toLocalDate(); return d.getMonthValue() + "月" + d.getDayOfMonth() + "日 " + week(d); }
 
     /** 小工具下一次要換樣子的時間 */
-    static long nextLook(JSONObject s, long now, ZoneId z) {
+    static long nextLook(JSONObject s, long now, ZoneId z) { return nextLook(s, null, now, z); }
+    static long nextLook(JSONObject s, JSONArray ev, long now, ZoneId z) {
         JSONObject p = pet(s);
         long best = (now / HOUR + 1) * HOUR;
         List<Long> a = new ArrayList<>();
@@ -85,9 +86,94 @@ final class Logic {
         ZonedDateTime d0 = Instant.ofEpochMilli(now).atZone(z).toLocalDate().atStartOfDay(z);
         for (int m : new int[] {360, 750, 810, 930, 960, 1020, 1260}) a.add(d0.withHour(m / 60).withMinute(m % 60).toInstant().toEpochMilli());
         a.add(d0.plusDays(1).toInstant().toEpochMilli());
+        a.add(board(s).optLong("until"));
+        for (int i = 0; ev != null && i < ev.length(); i++) {
+            JSONObject e = ev.optJSONObject(i);
+            if (e.optBoolean("allday")) continue;
+            long b = e.optLong("begin");
+            a.add(b - lead(s) * MIN); a.add(b + AFTER); a.add(e.optLong("end"));
+            // 「還有幾分鐘」每分鐘換一次
+            if (near(s, e, now, z)) a.add(b - (b - now - 1) / MIN * MIN);
+        }
         for (long t : a) if (t > now && t < best) best = t;
         return best;
     }
+
+    // ---- 行程 ----
+    /** 行程開始後再留 10 分鐘，才換成下一個 */
+    static final long AFTER = 10 * MIN;
+    static JSONObject board(JSONObject s) { JSONObject b = s.optJSONObject("board"); if (b == null) { b = new JSONObject(); try { s.put("board", b); } catch (JSONException ignored) { } } return b; }
+    static int lead(JSONObject s) { return Math.max(0, Math.min(120, s.optInt("lead", 30))); }
+    static boolean names(JSONObject s) { return s.optBoolean("names", true); }
+    static boolean rainOn(JSONObject s) { return s.optBoolean("rain", false); }
+    private static String key(JSONObject e) { return e.optLong("id") + "@" + e.optLong("begin"); }
+    /** 整天的行程記的是世界時間的日期，不能照台灣時間換算 */
+    private static long evDay(JSONObject e, ZoneId z) { return e.optBoolean("allday") ? Math.floorDiv(e.optLong("begin"), 86400000L) : day(e.optLong("begin"), z); }
+    private static boolean alive(JSONObject e, long now, ZoneId z) {
+        long b = e.optLong("begin"), end = e.optLong("end");
+        return e.optBoolean("allday") ? Math.floorDiv(end - 1, 86400000L) >= day(now, z) : now < Math.max(b + MIN, Math.min(b + AFTER, end));
+    }
+    static boolean near(JSONObject s, JSONObject e, long now, ZoneId z) { return !e.optBoolean("allday") && lead(s) > 0 && now >= e.optLong("begin") - lead(s) * MIN && alive(e, now, z); }
+    /** 下一個行程：同一天先看有時間的，再看整天的；已經開始好幾天的（例如寒假）不佔位置 */
+    static JSONObject pick(JSONArray ev, long now, ZoneId z) {
+        JSONObject best = null;
+        long bk = Long.MAX_VALUE;
+        for (int i = 0; ev != null && i < ev.length(); i++) {
+            JSONObject e = ev.optJSONObject(i);
+            boolean all = e.optBoolean("allday");
+            if (!alive(e, now, z) || all && evDay(e, z) < day(now, z)) continue;
+            long k = evDay(e, z) * 10 + (all ? 5 : 0);
+            if (best == null || k < bk || k == bk && e.optLong("begin") < best.optLong("begin")) { best = e; bk = k; }
+        }
+        return best;
+    }
+    private static JSONObject auto(JSONObject s, JSONArray ev, long now, ZoneId z) {
+        String skip = " " + board(s).optString("skip") + " ";
+        JSONObject best = null;
+        for (int i = 0; ev != null && i < ev.length(); i++) {
+            JSONObject e = ev.optJSONObject(i);
+            if (near(s, e, now, z) && !skip.contains(" " + key(e) + " ") && (best == null || e.optLong("begin") < best.optLong("begin"))) best = e;
+        }
+        return best;
+    }
+    static boolean eventSide(JSONObject s, JSONArray ev, long now, ZoneId z) { long u = board(s).optLong("until"); return u > now && u - now <= MIN || auto(s, ev, now, z) != null; }
+    /** 點小牌子：看天氣時換成行程 1 分鐘；看行程時換回天氣，眼前這幾個行程就不再自動跳出來 */
+    static void flip(JSONObject s, JSONArray ev, long now, ZoneId z) throws JSONException {
+        JSONObject b = board(s);
+        if (!eventSide(s, ev, now, z)) { b.put("until", now + MIN); return; }
+        StringBuilder skip = new StringBuilder();
+        for (int i = 0; ev != null && i < ev.length(); i++) if (near(s, ev.getJSONObject(i), now, z)) skip.append(' ').append(key(ev.getJSONObject(i)));
+        b.put("until", 0).put("skip", skip.toString().trim());
+    }
+    private static String dayName(long d, long today) { LocalDate l = LocalDate.ofEpochDay(d); return d <= today ? "今天" : d == today + 1 ? "明天" : d < today + 7 ? week(l) : l.getMonthValue() + "/" + l.getDayOfMonth(); }
+    static String when(JSONObject e, long now, ZoneId z) {
+        String d = dayName(evDay(e, z), day(now, z));
+        if (e.optBoolean("allday")) return d + " 整天";
+        long b = e.optLong("begin"), left = (b - now + MIN - 1) / MIN;
+        ZonedDateTime t = Instant.ofEpochMilli(b).atZone(z);
+        String at = String.format(java.util.Locale.ROOT, "%02d:%02d", t.getHour(), t.getMinute());
+        return b <= now ? "已經開始 " + at : left <= 60 ? left + " 分鐘後 " + at : d + " " + at;
+    }
+    private static String title(JSONObject e) { String t = e.optString("title").trim().replaceAll("\\s+", " "); return t.isEmpty() ? "沒寫名稱的行程" : t; }
+
+    // ---- 快下雨了 ----
+    /** 現在沒下雨、2 小時內可能會下，才提醒；早上 6 點到晚上 9 點，6 小時內只說一次 */
+    static JSONObject rainSoon(JSONObject s, JSONObject w, long now, ZoneId z) throws JSONException {
+        if (!rainOn(s) || w == null || !place(s).equals(w.optString("place")) || now - w.optLong("at") > 3 * HOUR || Math.abs(now - s.optLong("rained")) < 6 * HOUR) return null;
+        int h = Instant.ofEpochMilli(now).atZone(z).getHour();
+        if (h < 6 || h >= 21) return null;
+        JSONArray hours = w.getJSONArray("hours");
+        JSONObject found = null;
+        for (int i = 0; i < hours.length(); i++) {
+            JSONArray o = hours.getJSONArray(i);
+            long at = o.getLong(0);
+            int code = o.getInt(2), prob = o.getInt(3);
+            if (at <= now && now < at + HOUR && agreed(code, prob) >= 51) return null;
+            if (found == null && at > now && at <= now + 2 * HOUR && code >= 51 && (prob >= 60 || prob < 0 && code >= 61)) found = new JSONObject().put("at", at).put("title", "大約" + hour(Instant.ofEpochMilli(at).atZone(HOME).getHour()) + "可能會" + (kind(code).equals("storm") ? "有雷雨" : "下雨")).put("text", place(s) + (prob < 0 ? "" : " · 降雨機率 " + prob + "%") + "，記得帶傘");
+        }
+        return found;
+    }
+    static String hour(int h) { return (h < 6 ? "凌晨 " : h < 12 ? "上午 " : h == 12 ? "中午 " : h < 18 ? "下午 " : "晚上 ") + (h > 12 ? h - 12 : h) + " 點"; }
 
     // ---- 栗子的心情：剛吃東西 → 剛被摸 → 睡覺時間 → 自己找事做 ----
     private static final int Z = -1;
@@ -156,7 +242,9 @@ final class Logic {
     static void hush(JSONObject s) throws JSONException { JSONObject p = pet(s); p.put("hushed", p.optLong("touchedAt")); }
 
     // ---- 畫面要的全部東西 ----
-    static JSONObject view(JSONObject s, JSONObject w, long now, ZoneId z) throws JSONException {
+    static JSONObject view(JSONObject s, JSONObject w, long now, ZoneId z) throws JSONException { return view(s, w, null, now, z); }
+    /** ev 是 null 表示還沒允許看行程 */
+    static JSONObject view(JSONObject s, JSONObject w, JSONArray ev, long now, ZoneId z) throws JSONException {
         String place = place(s), tod = tod(Instant.ofEpochMilli(now).atZone(z).getHour());
         Mood m = mood(s, now, z);
         JSONArray hours = w == null || !place.equals(w.optString("place")) ? new JSONArray() : w.getJSONArray("hours"), days = hours.length() == 0 ? new JSONArray() : w.getJSONArray("days"), nextHours = new JSONArray(), nextDays = new JSONArray();
@@ -179,6 +267,13 @@ final class Logic {
             int c = agreed(o.getInt("code"), o.getInt("prob"));
             nextDays.put(new JSONObject().put("name", d == today ? "今天" : d == today + 1 ? "明天" : week(ld)).put("date", ld.getMonthValue() + "/" + ld.getDayOfMonth()).put("kind", kind(c)).put("word", word(c)).put("lo", Math.round(o.getDouble("lo"))).put("hi", Math.round(o.getDouble("hi"))).put("prob", o.getInt("prob")));
         }
+        JSONObject auto = auto(s, ev, now, z), e = auto != null ? auto : pick(ev, now, z), show = new JSONObject();
+        if (ev == null) show.put("state", "off").put("l1", "還看不到行程").put("l2", "點這裡開啟");
+        else if (e == null) show.put("state", "none").put("l1", "接下來 7 天").put("l2", "沒有行程");
+        else show.put("state", "ok").put("l1", when(e, now, z)).put("l2", names(s) ? title(e) : "有行程").put("id", e.optLong("id")).put("begin", e.optLong("begin")).put("end", e.optLong("end"));
+        JSONArray agenda = new JSONArray();
+        for (int i = 0; ev != null && i < ev.length() && agenda.length() < 8; i++) { JSONObject q = ev.getJSONObject(i); if (alive(q, now, z)) agenda.put(new JSONObject().put("when", when(q, now, z)).put("title", title(q)).put("id", q.optLong("id")).put("begin", q.optLong("begin")).put("end", q.optLong("end"))); }
+        v.put("side", eventSide(s, ev, now, z) ? "event" : "weather").put("ev", show).put("agenda", agenda).put("names", names(s)).put("lead", lead(s)).put("rainOn", rainOn(s));
         int log = 0;
         JSONObject l = pet(s).optJSONObject("log");
         if (l != null) log = l.optInt("" + day(now, z));
@@ -197,6 +292,7 @@ final class Logic {
             if (prob >= 50 && !kind.equals("rain") && !kind.equals("drizzle") && !kind.equals("storm")) { about.add("等等可能會下雨"); about.add("帶把傘比較安心"); }
             if (temp <= 10) { about.add("毛帽戴好囉"); about.add("好冷，多穿一件"); } else if (temp <= 14) { about.add("圍巾圍好囉"); about.add("手要不要暖一下"); } else if (temp >= 30) { about.add("好熱，多喝水"); about.add("西瓜分你一片"); }
         }
+        if (auto != null) { about.clear(); about.add(auto.optLong("begin") > now ? "快到了，準備出發" : "行程開始囉"); about.add("東西都帶了嗎？"); }
         String[] plain = plain(tod);
         int k = (int) ((m.n + 1) / 2 % 9973);
         String say = m.say != null ? m.say : m.first && cur == null ? "嗨，我是栗子" : !about.isEmpty() && m.n % 2 == 0 ? about.get(k % about.size()) : plain[k % plain.length];

@@ -17,6 +17,7 @@
 </header>
 <main>
   <section id="hoursBox"><h2>接下來</h2><ol id="hours"></ol></section>
+  <section id="agendaBox"><h2>接下來的行程</h2><ol id="agenda"></ol><p id="agendaNote" class="note"></p><button class="big" id="askCal">讓栗子看行程</button></section>
   <section id="daysBox"><h2>這幾天</h2><ol id="days"></ol></section>
   <section>
     <h2>設定</h2>
@@ -24,6 +25,21 @@
     <div class="pick" role="radiogroup" aria-labelledby="pl"><button role="radio" data-place="冬山鄉">冬山鄉</button><button role="radio" data-place="大同鄉">大同鄉<small>學校</small></button></div>
     <button class="big" id="pin">把栗子放到主畫面</button>
     <p class="note" id="pinNote">也可以長按主畫面 → 小工具 → 栗子天氣</p>
+  </section>
+  <section id="calSet">
+    <h2>行程木牌</h2>
+    <label class="row"><span>顯示行程名稱<small>關掉後，主畫面只寫「有行程」</small></span><input type="checkbox" role="switch" id="names"></label>
+    <h3 id="ll">行程開始前多久換成行程</h3>
+    <div class="pick" role="radiogroup" aria-labelledby="ll"><button role="radio" data-lead="15">15 分鐘</button><button role="radio" data-lead="30">30 分鐘</button><button role="radio" data-lead="60">1 小時</button><button role="radio" data-lead="0">不自動換</button></div>
+    <p class="note">不管選哪個，點木牌右邊的小牌子都能隨時切換。</p>
+    <h3>要看哪些日曆</h3>
+    <div id="cals"></div>
+  </section>
+  <section>
+    <h2>下雨提醒</h2>
+    <label class="row"><span>快下雨時通知我<small>2 小時內可能下雨才說，早上 6 點到晚上 9 點，6 小時內最多一次</small></span><input type="checkbox" role="switch" id="rain"></label>
+    <p class="note" id="rainNote"></p>
+    <button class="plain" id="sample">試看一則通知</button>
   </section>
   <section>
     <h2>天氣資料</h2>

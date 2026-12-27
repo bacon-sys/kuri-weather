@@ -13,10 +13,13 @@ import android.graphics.PorterDuffColorFilter;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.Typeface;
 import org.json.JSONObject;
 
 /** 小工具的底圖：栗子、日曆紙、木牌、對話框。字由手機自己寫在上面，時間才會自己走。單位都是 dp。 */
 final class Look {
+    /** 木牌右邊小牌子的寬 */
+    static final float SWITCH = 42;
     /** 每樣東西放哪裡，一律 {左, 上, 寬, 高} */
     static final class Plan {
         final float w, h, k, sx, sy, big, small; final float[] clock, sign;
@@ -114,9 +117,23 @@ final class Look {
         g.restore();
         line(0xCCFFEECC, 1); g.drawLine(x + 5, y + 1, x + w - 5, y + 1, p);
         for (float q : new float[] {x + 6, x + w - 6}) { fill(0xFF6B543E); g.drawCircle(q, y + 6, 2, p); fill(0xFFD9C3A0); g.drawCircle(q - .6f, y + 5.4f, .7f, p); }
-        line(0xFF7A2E12, 2); float ax = x + w - 15, ay = y + h * .3f; Path q = new Path(); q.moveTo(ax - 4, ay - 4); q.lineTo(ax, ay); q.lineTo(ax - 4, ay + 4); g.drawPath(q, p);
-        String k = v.optString("kind");
-        if (!k.isEmpty()) { float s = Math.min(26, h * .42f), top = y + h * .7f - s / 2; pic("wx_" + k + (v.optString("tod").equals("night") ? "_night" : "_day"), new RectF(x + 9, top, x + 9 + s, top + s), 0); }
+        boolean event = v.optString("side").equals("event");
+        String k = v.optString("kind"), wx = "wx_" + (k.isEmpty() ? "partly" : k) + (v.optString("tod").equals("night") ? "_night" : "_day");
+        if (!event && !k.isEmpty()) { float s = Math.min(20, h * .33f), top = y + h * .29f - s / 2; pic(wx, new RectF(x + 9, top, x + 9 + s, top + s), 0); }
+        // 右邊的小牌子：寫著點了會看到什麼
+        float sx = x + w - SWITCH, bh = h - 12, cx = sx + 20.5f, s = Math.min(20, bh * .42f), top = y + 6 + bh * .1f;
+        line(0x737A4A26, 1.2f); g.drawLine(sx, y + 7, sx, y + h - 7, p);
+        fill(0xFFFFF3D8); g.drawRoundRect(sx + 4, y + 6, sx + 37, y + 6 + bh, 7, 7, p);
+        line(0x597A4A26, 1); g.drawRoundRect(sx + 4, y + 6, sx + 37, y + 6 + bh, 7, 7, p);
+        if (event) pic(wx, new RectF(cx - s / 2, top, cx + s / 2, top + s), 0);
+        else {
+            float a1 = cx - s * .44f, w1 = s * .88f, t1 = top + s * .1f, h1 = s * .82f;
+            fill(0xFF7A2E12); g.drawRoundRect(a1, t1, a1 + w1, t1 + h1, s * .14f, s * .14f, p); g.drawRect(cx - s * .24f, t1 - s * .1f, cx - s * .14f, t1 + 1, p); g.drawRect(cx + s * .14f, t1 - s * .1f, cx + s * .24f, t1 + 1, p);
+            fill(0xFFFFF6E2); g.drawRect(a1 + s * .1f, t1 + h1 * .32f, a1 + w1 - s * .1f, t1 + h1 * .9f, p);
+            fill(0xFF7A2E12); for (int i = 0; i < 5; i++) { float qx = a1 + s * (.2f + i % 3 * .2f), qy = t1 + h1 * (.42f + i / 3 * .22f); g.drawRect(qx, qy, qx + s * .12f, qy + s * .11f, p); }
+        }
+        fill(0xFF7A2E12); p.setTypeface(Typeface.DEFAULT_BOLD); p.setTextAlign(Paint.Align.CENTER); p.setTextSize(Math.min(13, bh * .29f));
+        g.drawText(event ? "天氣" : "行程", cx, y + 6 + bh * .87f, p);
     }
 
     private void bubble(float[] a) {

@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.AlarmClock;
 import android.util.SizeF;
 import android.util.TypedValue;
 import android.view.View;
@@ -63,15 +64,31 @@ public class Widget extends AppWidgetProvider {
         text(r, R.id.b_time, R.id.time, q, fit, new float[] {a[0] + 2, ty - q.big * .7f, a[2] - 4, q.big * 1.4f}, q.big, k.ink);
         text(r, R.id.b_date, R.id.date, q, fit, new float[] {a[0] + 4, dy - q.small, a[2] - 8, q.small * 2}, q.small, k.sub);
         r.setTextViewText(R.id.date, v.optString("date"));
-        float t1 = Math.min(14, b[3] * .235f), t2 = Math.min(22, b[3] * .35f), t3 = Math.min(15, b[3] * .25f), y1 = b[1] + b[3] * .29f, y2 = b[1] + b[3] * .7f;
-        boolean has = !v.optString("kind").isEmpty();
-        for (int id : new int[] {R.id.b_place, R.id.b_temp, R.id.b_rain}) r.setViewVisibility(id, talk ? View.GONE : View.VISIBLE);
+        float t1 = Math.min(13.5f, b[3] * .225f), t2 = Math.min(21, b[3] * .34f), t3 = Math.min(13.5f, b[3] * .225f), y1 = b[1] + b[3] * .29f, y2 = b[1] + b[3] * .7f;
+        boolean has = !v.optString("kind").isEmpty(), event = !talk && v.optString("side").equals("event"), wx = !talk && !event;
+        JSONObject e = v.optJSONObject("ev");
+        float room = b[2] - Look.SWITCH;
+        for (int id : new int[] {R.id.b_place, R.id.b_temp, R.id.b_rain}) r.setViewVisibility(id, wx ? View.VISIBLE : View.GONE);
+        for (int id : new int[] {R.id.b_when, R.id.b_what}) r.setViewVisibility(id, event ? View.VISIBLE : View.GONE);
+        r.setViewVisibility(R.id.b_flip, talk ? View.GONE : View.VISIBLE);
         r.setViewVisibility(R.id.b_say, talk ? View.VISIBLE : View.GONE);
-        text(r, R.id.b_place, R.id.place, q, fit, new float[] {b[0] + 13, y1 - t1, b[2] - 36, t1 * 2}, t1, 0xFF7A2E12);
-        text(r, R.id.b_temp, R.id.temp, q, fit, new float[] {b[0] + (has ? 13 + Math.min(26, b[3] * .42f) : 13), y2 - t2, b[2] - 48, t2 * 2}, has ? t2 : t1 + 2, 0xFF3B2514);
-        text(r, R.id.b_rain, R.id.rain, q, fit, new float[] {b[0] + 40, y2 - t3 + 1, b[2] - 52, t3 * 2}, t3, 0xFF123A68);
+        text(r, R.id.b_place, R.id.place, q, fit, new float[] {b[0] + (has ? 12 + Math.min(20, b[3] * .33f) : 12), y1 - t1, room - (has ? 12 + Math.min(20, b[3] * .33f) : 12), t1 * 2}, t1, 0xFF7A2E12);
+        text(r, R.id.b_temp, R.id.temp, q, fit, new float[] {b[0] + 12, y2 - t2, room - 12, t2 * 2}, has ? t2 : t1 + 2, 0xFF3B2514);
+        text(r, R.id.b_rain, R.id.rain, q, fit, new float[] {b[0] + 40, y2 - t3 + 1, room - 45, t3 * 2}, t3, 0xFF123A68);
+        // 行程名稱：短的放大，長的縮小，再長就分兩行
+        String what = e.optString("l2");
+        float em = 0, wide = room - 17;
+        for (int i = 0; i < what.length(); i++) em += what.charAt(i) < 0x2E80 ? .58f : 1;
+        float t4 = Math.min(Math.min(18, b[3] * .3f), wide / Math.max(1, em)), t5 = Math.min(14, b[3] * .22f);
+        boolean two = t4 < t5;
+        if (two) t4 = t5;
+        text(r, R.id.b_when, R.id.when, q, fit, new float[] {b[0] + 12, b[1] + b[3] * (two ? .23f : .29f) - t1, room - 14, t1 * 2}, t1, 0xFF7A2E12);
+        text(r, R.id.b_what, R.id.what, q, fit, two ? new float[] {b[0] + 12, b[1] + b[3] * .38f, room - 14, b[3] * .6f} : new float[] {b[0] + 12, b[1] + b[3] * .68f - t4, room - 12, t4 * 2}, t4, 0xFF3B2514);
+        r.setInt(R.id.what, "setMaxLines", two ? 2 : 1);
+        r.setTextViewText(R.id.when, e.optString("l1"));
+        r.setTextViewText(R.id.what, what);
         text(r, R.id.b_say, R.id.say, q, fit, new float[] {b[0] + 8, b[1], b[2] - 16, b[3]}, Math.min(18, b[3] * .3f), 0xFF3B2514);
-        r.setTextViewText(R.id.place, has ? v.optString("place") + " · " + v.optString("word") : v.optString("place"));
+        r.setTextViewText(R.id.place, has ? v.optString("place") + " " + v.optString("word") : v.optString("place"));
         r.setTextViewText(R.id.temp, has ? v.optString("temp") : v.optString("word"));
         r.setTextViewText(R.id.rain, v.optString("rain"));
         r.setTextViewText(R.id.say, v.optString("say").replaceFirst("([，！？])(?=.)", "$1\n").replace("，\n", "\n"));
@@ -79,8 +96,20 @@ public class Widget extends AppWidgetProvider {
         tap(r, R.id.b_belly, R.id.belly, q, fit, q.stage(66, 110, 106, 70), "搔栗子的肚子", Events.broadcast(c, Events.BELLY, 2));
         tap(r, R.id.b_feed, R.id.feed, q, fit, q.stage(6, 112, 60, 68), "餵栗子一顆瓜子，今天吃了 " + v.optInt("seeds") + " 顆", Events.broadcast(c, Events.FEED, 3));
         int f = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
-        tap(r, R.id.b_clock, R.id.clock, q, fit, a, "打開栗子天氣", PendingIntent.getActivity(c, 4, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), f));
-        tap(r, R.id.b_sign, R.id.sign, q, fit, b, talk ? "收起對話，看天氣" : "看" + v.optString("place") + "的氣象署預報", talk ? Events.broadcast(c, Events.HUSH, 5) : PendingIntent.getActivity(c, 6, new Intent(Intent.ACTION_VIEW, Uri.parse(v.optString("web"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), f));
+        // 點時間開鬧鐘，點日期開 App；手機沒有鬧鐘 App 時都開 App
+        PendingIntent app = PendingIntent.getActivity(c, 4, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), f);
+        Intent alarm = new Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        boolean can = c.getPackageManager().resolveActivity(alarm, 0) != null;
+        float cut = a[3] * .64f;
+        tap(r, R.id.b_clock, R.id.clock, q, fit, new float[] {a[0], a[1], a[2], cut}, can ? "看鬧鐘" : "打開栗子天氣", can ? PendingIntent.getActivity(c, 7, alarm, f) : app);
+        tap(r, R.id.b_day, R.id.day, q, fit, new float[] {a[0], a[1] + cut, a[2], a[3] - cut}, "打開栗子天氣", app);
+        tap(r, R.id.b_flip, R.id.flip, q, fit, new float[] {b[0] + room, b[1], b[2] - room, b[3]}, event ? "換成天氣" : "換成行程", Events.broadcast(c, Events.FLIP, 8));
+        if (event) {
+            Intent go = e.optString("state").equals("off") ? new Intent(c, MainActivity.class).putExtra("to", "agendaBox") : Cal.open(e);
+            tap(r, R.id.b_sign, R.id.sign, q, fit, new float[] {b[0], b[1], room, b[3]}, "行程：" + e.optString("l1") + "，" + what, PendingIntent.getActivity(c, 10, go.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), f));
+            return r;
+        }
+        tap(r, R.id.b_sign, R.id.sign, q, fit, talk ? b : new float[] {b[0], b[1], room, b[3]}, talk ? "收起對話，看天氣" : "看" + v.optString("place") + "的氣象署預報", talk ? Events.broadcast(c, Events.HUSH, 5) : PendingIntent.getActivity(c, 6, new Intent(Intent.ACTION_VIEW, Uri.parse(v.optString("web"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), f));
         return r;
     }
 

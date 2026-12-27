@@ -62,13 +62,40 @@ T('摸頭', tap('摸栗子的頭')); T('出現對話框', find('收起對話', 3
 T('搔肚子', tap('搔栗子的肚子')); shot('21-belly'); T('餵瓜子', tap('餵栗子一顆瓜子') and find('今天吃了 1 顆', 3)); shot('22-feed')
 p = find('摸栗子的頭'); [sh(f'input tap {p[0]} {p[1]}') for _ in range(9)]; T('連摸會睡著', find('栗子睡著了', 3), read('state').get('pet')); shot('23-doze')
 time.sleep(62); T('一分鐘後自己變回天氣', find('看冬山鄉的氣象署預報', 3)); shot('24-back')
+# 行程：先還沒允許，再用真的日曆資料
+setclock(dt.datetime(2026, 12, 28, 10, 30)); look(); T('還沒允許時點行程', tap('換成行程') and find('還看不到行程', 3)); shot('26-noperm')
+T('點木牌到 App', tap('還看不到行程') and find('^讓栗子看行程$', 4)); shot('26-ask'); T('允許看日曆', pick('^讓栗子看行程$') and tap('^Allow$', 4)); time.sleep(2)
+def ins(uri, **k): return sh('content insert --uri "content://com.android.calendar/%s" ' % uri + ' '.join(f"--bind '{a}:{'s' if isinstance(b, str) else 'i' if b < 1e9 else 'l'}:{b}'" for a, b in k.items()))
+def ms(*a): return int(dt.datetime(*a, tzinfo=dt.timezone(dt.timedelta(hours=8))).timestamp() * 1000)
+for i, n in [(1, '工作'), (2, '家庭')]: ins('calendars?caller_is_syncadapter=true&account_name=t&account_type=LOCAL', _id=i, account_name='t', account_type='LOCAL', name=n, calendar_displayName=n, calendar_access_level=700, visible=1, sync_events=1, ownerAccount='t', calendar_timezone='Asia/Taipei')
+widgets(); tap('換成天氣', 1); tap('換成行程'); T('沒有行程的樣子', find('接下來 7 天', 3)); shot('26-none'); tap('換成天氣')
+ins('events', calendar_id=1, title='教務會議', dtstart=ms(2026, 12, 28, 11, 0), dtend=ms(2026, 12, 28, 12, 0), eventTimezone='Asia/Taipei')
+ins('events', calendar_id=1, title='課程發展委員會期末會議', dtstart=ms(2026, 12, 28, 15, 0), dtend=ms(2026, 12, 28, 16, 0), eventTimezone='Asia/Taipei')
+ins('events', calendar_id=2, title='看牙醫', dtstart=ms(2026, 12, 29, 9, 10), dtend=ms(2026, 12, 29, 10, 0), eventTimezone='Asia/Taipei')
+say('  日曆', sh('content query --uri content://com.android.calendar/events --projection _id:title:dtstart'))
+T('日曆一改就自己換上行程', find('30 分鐘後 11:00|29 分鐘後 11:00', 12) and find('教務會議', 2)); shot('27-event')
+T('點小牌子換回天氣', tap('換成天氣') and find('看冬山鄉的氣象署預報', 3)); shot('27-flip'); look(); T('不會又跳出來', find('看冬山鄉的氣象署預報', 2))
+T('再點看行程', tap('換成行程') and find('教務會議', 3)); sh('logcat -c'); tap('行程：'); time.sleep(3); a = sh("logcat -d | grep -E 'START u0.*VIEW.*calendar' | head -2"); T('點行程開日曆', a, a); shot('27-cal')
+setclock(dt.datetime(2026, 12, 28, 14, 29, 50)); weather((2026, 12, 28), 3, 18, 20); widgets(); T('自己在 30 分鐘前換上', find('30 分鐘後 15:00|29 分鐘後 15:00', 12)); shot('28-long')
+setclock(dt.datetime(2026, 12, 28, 17, 30)); weather((2026, 12, 28), 0, 18, 0); look(); tap('換成行程'); T('明天的行程', find('明天 09:10', 3)); shot('28-tomorrow')
+# App 裡的設定
+widgets(); T('點日期開 App', tap('打開栗子天氣')); time.sleep(2); shot('29-app'); T('App 列出行程', find('看牙醫', 3))
+T('關掉名稱', pick('顯示行程名稱')); shot('29-names'); T('關掉家庭日曆', pick('^家庭')); shot('29-cals'); st = read('state'); T('設定存好了', st.get('names') is False and st.get('off') == ['2'], st); pick('^家庭')
+T('打開下雨提醒', pick('快下雨時通知我')); tap('^Allow$', 4); time.sleep(1); T('下雨提醒已開', read('state').get('rain') is True, read('state')); shot('29-rain')
+widgets(); tap('換成行程', 2); T('主畫面不露名稱', find('有行程', 3) and not find('看牙醫', 1)); shot('29-hidden')
+# 快下雨：17:30 沒雨，19 點起有雨
+t0 = ms(2026, 12, 28, 17, 0); w = read('weather'); w['hours'] = [[t0 + i * 3600000, 18, 63 if i >= 2 else 3, 80 if i >= 2 else 10] for i in range(30)]; w['at'] = int(sh('date +%s')) * 1000
+open('w.json', 'w').write(json.dumps(w)); sp.run(['adb', 'push', 'w.json', '/data/local/tmp/w.json'], capture_output=True); sh(f'cat /data/local/tmp/w.json > /data/data/{P}/files/weather.json'); look()
+sh('cmd statusbar expand-notifications'); T('快下雨的通知', find('大約晚上 7 點可能會下雨', 4)); shot('29-notice'); sh('cmd statusbar collapse'); time.sleep(1)
+# 點時間開鬧鐘
+widgets(); sh('logcat -c'); T('點時間', tap('看鬧鐘')); time.sleep(3); a = sh("logcat -d | grep -E 'START u0.*SHOW_ALARMS' | head -2"); T('打開鬧鐘', a, a); shot('29-alarm')
 # 不碰它，自己換時段、換日
 def drift(n, a, wait, want):
     setclock(a); weather((2026, 12, 28), 2, 20, 10); look(); time.sleep(wait); T(n, find(want, 4), [x.get('text') for x in nodes() if x.get('text')][:8]); shot('25-' + n)
 drift('自己換到傍晚', dt.datetime(2026, 12, 28, 16, 59, 50), 14, '17:00'); drift('自己換日期', dt.datetime(2026, 12, 28, 23, 59, 50), 14, '12月29日 週二')
 # 點木牌、點時鐘
 setclock(dt.datetime(2026, 12, 29, 9, 10)); look(); widgets(); sh('logcat -c'); T('點木牌', tap('氣象署預報')); time.sleep(4); a = sh("logcat -d | grep -E 'START u0.*VIEW.*cwa' | head -3"); T('打開氣象署', 'cwa.gov.tw' in a, a); shot('30-cwa')
-widgets(); T('點時鐘開 App', tap('打開栗子天氣')); time.sleep(3); T('App 在前面', P in sh('dumpsys activity activities | grep -m1 ResumedActivity')); shot('31-app')
+widgets(); T('點日期再開 App', tap('打開栗子天氣')); time.sleep(3); T('App 在前面', P in sh('dumpsys activity activities | grep -m1 ResumedActivity')); shot('31-app')
 # 加到真正的主畫面
 sh(f'am force-stop t.host'); sh('pm uninstall t.host'); sh(f'am force-stop {P}'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(4)
 T('按加到主畫面', pick('^把栗子放到主畫面$')); time.sleep(2); shot('32-pin'); T('確認加入', tap('Add to home|Add automatically|加到|新增', 4)); time.sleep(3); sh('input keyevent 3'); shot('33-home', 3)

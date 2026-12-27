@@ -7,6 +7,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.ZoneId;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -36,9 +37,11 @@ final class Store {
     static void weather(Context c, JSONObject w) { synchronized (LOCK) { write(c, "weather.json", w); } }
 
     static JSONObject view(Context c, long now) {
-        try { return Logic.view(state(c), weather(c), now, ZoneId.systemDefault()); }
+        JSONObject s = state(c);
+        JSONArray ev = Cal.list(c, s, now);
+        try { return Logic.view(s, weather(c), ev, now, ZoneId.systemDefault()); }
         catch (JSONException | RuntimeException e) {
-            try { return Logic.view(state(c), null, now, ZoneId.systemDefault()); } catch (JSONException f) { throw new IllegalStateException(f); }
+            try { return Logic.view(s, null, ev, now, ZoneId.systemDefault()); } catch (JSONException f) { throw new IllegalStateException(f); }
         }
     }
 }
