@@ -64,6 +64,9 @@ public class Widget extends AppWidgetProvider {
         text(r, R.id.b_time, R.id.time, q, fit, new float[] {a[0] + 2, ty - q.big * .7f, a[2] - 4, q.big * 1.4f}, q.big, k.ink);
         text(r, R.id.b_date, R.id.date, q, fit, new float[] {a[0] + 4, dy - q.small, a[2] - 8, q.small * 2}, q.small, k.sub);
         r.setTextViewText(R.id.date, v.optString("date"));
+        // 重設格式會讓時鐘馬上重讀時間，半夜換日時時間和日期才會一起換
+        r.setCharSequence(R.id.time, "setFormat24Hour", "HH:mm");
+        r.setCharSequence(R.id.time, "setFormat12Hour", "h:mm");
         float t1 = Math.min(13.5f, b[3] * .225f), t2 = Math.min(21, b[3] * .34f), t3 = Math.min(13.5f, b[3] * .225f), y1 = b[1] + b[3] * .29f, y2 = b[1] + b[3] * .7f;
         boolean has = !v.optString("kind").isEmpty(), event = !talk && v.optString("side").equals("event"), wx = !talk && !event;
         JSONObject e = v.optJSONObject("ev");
