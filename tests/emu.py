@@ -52,8 +52,10 @@ T('換成大同鄉', pick('^大同鄉')); time.sleep(6); w = read('weather'); T(
 shot('03-app-more'); pick('^冬山鄉$'); time.sleep(5)
 # 自動選地點：假裝手機在學校、在冬山
 def at(lat, lon):
-    for c in ['settings put secure location_mode 3', 'appops set com.android.shell android:mock_location allow', 'appops set android android:mock_location allow', 'cmd location providers add-test-provider network', 'cmd location providers set-test-provider-enabled network true', f'cmd location providers set-test-provider-location network --location {lat},{lon}']: r = sh(c + ' 2>&1')
-    if r: say('  定位', r[:200])
+    # 用 shell 身分（2000）才准設假位置，root 不行
+    for c in ['settings put secure location_mode 3', 'appops set com.android.shell android:mock_location allow', 'su 2000 cmd location providers add-test-provider network', 'su 2000 cmd location providers set-test-provider-enabled network true', f'su 2000 cmd location providers set-test-provider-location network --location {lat},{lon}']: r = sh(c + ' 2>&1')
+    sp.run(['adb', 'emu', 'geo', 'fix', str(lon), str(lat)], capture_output=True); time.sleep(1)
+    seen = sh('dumpsys location | grep -A3 "network provider" | head -8; dumpsys location | grep "last location" | head -6'); T(f'假位置設好 {lat}', f'{lat:.2f}'[:4] in seen and str(lon)[:5] in seen, (r, seen))
 def job(): sh('input keyevent 3'); time.sleep(8); sh(f'cmd jobscheduler run -f {P} 1'); time.sleep(22)
 widgets(); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(3); at(24.5748, 121.4784)
 T('選自動', pick('^自動')); shot('05-perm'); T('允許位置', tap('^While using', 4)); time.sleep(12); at(24.5748, 121.4784); shot('05-auto')
